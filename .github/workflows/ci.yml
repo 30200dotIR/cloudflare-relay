@@ -1,0 +1,19 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Worker and JavaScript client
+        run: node --check src/worker.js && node --check clients/javascript/cloudflare_relay.js
+      - name: PHP client
+        run: php -l clients/php/CloudflareRelay.php

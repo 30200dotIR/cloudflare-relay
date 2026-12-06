@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloudflare Relay — test</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f2f2f7; --card:#fff; --text:#111; --soft:#6b6b73; --line:#e5e5ea; --accent:#f38020; --ok:#30a46c; --bad:#e5484d; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#000; --card:#1c1c1e; --text:#f5f5f7; --soft:#98989f; --line:#2c2c2e; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:720px; margin:0 auto; padding:32px 16px 48px; }
+  h1 { font-size:28px; margin:0 0 4px; } p.sub { margin:0 0 24px; color:var(--soft); }
+  .card { background:var(--card); border-radius:16px; padding:18px; margin-bottom:14px; }
+  label { display:block; font-size:13px; color:var(--soft); margin:0 0 6px; }
+  input, select, textarea { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:10px; background:transparent; color:inherit; font:inherit; }
+  textarea { min-height:90px; font-family:ui-monospace, Menlo, monospace; font-size:13px; }
+  .row { display:grid; grid-template-columns:110px 1fr; gap:10px; margin-bottom:12px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+  .field { margin-bottom:12px; }
+  button { width:100%; height:46px; border:0; border-radius:12px; background:var(--accent); color:#fff; font:600 16px/1 inherit; cursor:pointer; transition:transform .12s, opacity .12s; }
+  button:active { transform:scale(.98); } button:disabled { opacity:.55; cursor:default; }
+  .hint { font-size:12px; color:var(--soft); margin-top:6px; }
+  .status { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .pill { padding:3px 10px; border-radius:999px; font-weight:700; font-size:13px; background:var(--line); }
+  .pill.ok { background:color-mix(in srgb, var(--ok) 18%, transparent); color:var(--ok); }
+  .pill.bad { background:color-mix(in srgb, var(--bad) 18%, transparent); color:var(--bad); }
+  pre { margin:12px 0 0; white-space:pre-wrap; word-break:break-word; font:12.5px/1.5 ui-monospace, Menlo, monospace; max-height:420px; overflow:auto; }
+  details { margin-top:10px; font-size:13px; color:var(--soft); } summary { cursor:pointer; }
+  .steps { color:var(--bad); font-size:13px; margin-top:8px; min-height:18px; }
+  .wait { display:flex; align-items:center; gap:14px; }
+  .spin { width:22px; height:22px; border-radius:50%; border:2.5px solid var(--line); border-top-color:var(--accent); animation:spin .9s linear infinite; flex:none; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .wait-text { flex:1; } .wait-text b { display:block; font-weight:600; } .wait-text span { font-size:13px; color:var(--soft); }
+  .clock { font:600 15px/1 ui-monospace, Menlo, monospace; color:var(--soft); }
+  @media (prefers-reduced-motion: reduce) { .spin { animation:none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cloudflare Relay</h1>
+  <p class="sub">Send an HTTP request through your Cloudflare Worker and see exactly what came back.</p>
+
+  <div class="card">
+    <div class="two">
+      <div><label for="worker">Worker address</label><input id="worker" placeholder="https://relay.you.workers.dev"></div>
+      <div><label for="secret">Secret</label><input id="secret" type="password" autocomplete="off" placeholder="one of RELAY_SECRETS"></div>
+    </div>
+    <div class="hint" style="margin:-4px 0 12px">Both stay in this browser only (localStorage).</div>
+    <div class="row">
+      <div><label for="method">Method</label>
+        <select id="method"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option></select></div>
+      <div><label for="url">URL</label><input id="url" value="http://ip-api.com/json/?fields=status,message,continent,continentCode,country,countryCode,region,regionName,city,district,zip,lat,lon,timezone,offset,currency,isp,org,as,asname,reverse,mobile,proxy,hosting,query"></div>
+    </div>
+    <div class="field"><label for="headers">Headers (JSON, optional)</label><textarea id="headers" placeholder='{"Accept": "application/json"}'></textarea></div>
+    <div class="field"><label for="body">Body (optional)</label><textarea id="body"></textarea></div>
+    <div class="field"><label for="next">Second Worker (optional, for a double hop)</label><input id="next" placeholder="https://relay-b.you.workers.dev"></div>
+    <button id="send">Send</button>
+    <div class="steps" id="steps"></div>
+  </div>
+
+  <div class="card" id="waiting" hidden>
+    <div class="wait"><div class="spin" aria-hidden="true"></div>
+      <div class="wait-text"><b>Waiting for the answer</b><span>Through Cloudflare to the target and back</span></div>
+      <div class="clock" id="clock">0.0s</div></div>
+  </div>
+
+  <div class="card" id="result" hidden>
+    <div class="status"><span class="pill" id="code"></span><span id="meta"></span></div>
+    <pre id="out"></pre>
+    <details><summary>Response headers</summary><pre id="hdrs"></pre></details>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+for (const k of ['worker', 'secret', 'next']) $(k).value = localStorage.getItem('cfRelay.' + k) || $(k).value;
+
+$('send').onclick = async () => {
+  const worker = $('worker').value.trim().replace(/\/$/, ''), secret = $('secret').value.trim();
+  if (!worker || !secret) { $('steps').textContent = 'Enter your Worker address and secret first.'; return; }
+  for (const k of ['worker', 'secret', 'next']) localStorage.setItem('cfRelay.' + k, $(k).value.trim());
+  let headers = {};
+  if ($('headers').value.trim()) { try { headers = JSON.parse($('headers').value); } catch { $('steps').textContent = 'Headers must be JSON.'; return; } }
+  const q = new URLSearchParams({ target: $('url').value.trim() });
+  if ($('next').value.trim()) q.set('next', $('next').value.trim());
+  const method = $('method').value, started = performance.now();
+  $('send').disabled = true; $('result').hidden = true; $('steps').textContent = ''; $('waiting').hidden = false;
+  const tick = setInterval(() => { $('clock').textContent = ((performance.now() - started) / 1000).toFixed(1) + 's'; }, 100);
+  try {
+    const res = await fetch(`${worker}/relay?${q}`, { method, headers: { ...headers, 'X-Relay-Secret': secret },
+      body: ['GET', 'HEAD'].includes(method) ? undefined : $('body').value });
+    const text = await res.text();
+    let pretty = text; try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch {}
+    $('code').textContent = res.status; $('code').className = 'pill ' + (res.ok ? 'ok' : 'bad');
+    $('meta').textContent = `${res.headers.get('content-type') || ''} · ${Math.round(performance.now() - started)} ms`;
+    $('out').textContent = pretty || '(empty body)';
+    $('hdrs').textContent = [...res.headers].map(([k, v]) => `${k}: ${v}`).join('\n');
+    $('result').hidden = false;
+  } catch (e) { $('steps').textContent = 'Could not reach the Worker: ' + e.message; }
+  clearInterval(tick); $('waiting').hidden = true; $('send').disabled = false;
+};
+</script>
+</body>
+</html>

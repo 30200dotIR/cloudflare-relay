@@ -1,0 +1,7 @@
+node_modules/
+.wrangler/
+.dev.vars
+.env
+*.log
+cf_relay_cookies.txt
+.DS_Store

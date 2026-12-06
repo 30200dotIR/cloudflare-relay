@@ -1,0 +1,6 @@
+name = "relay"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+# The allowed secrets are not here: set them once with
+#   npx wrangler secret put RELAY_SECRETS      (comma-separated, e.g. appA-…,appB-…)
