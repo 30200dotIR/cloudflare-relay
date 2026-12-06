@@ -81,7 +81,9 @@ $('send').onclick = async () => {
   for (const k of ['worker', 'secret', 'next']) localStorage.setItem('cfRelay.' + k, $(k).value.trim());
   let headers = {};
   if ($('headers').value.trim()) { try { headers = JSON.parse($('headers').value); } catch { $('steps').textContent = 'Headers must be JSON.'; return; } }
-  const q = new URLSearchParams({ target: $('url').value.trim() });
+  // The secret goes in the X-Relay-Secret header and, for Workers still on the older code (which only read the
+  // address), also as ?secret=.
+  const q = new URLSearchParams({ target: $('url').value.trim(), secret });
   if ($('next').value.trim()) q.set('next', $('next').value.trim());
   const method = $('method').value, started = performance.now();
   $('send').disabled = true; $('result').hidden = true; $('steps').textContent = ''; $('waiting').hidden = false;

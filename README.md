@@ -28,7 +28,10 @@ your app ◄──────────── the target's status, headers an
 - Optional **double hop**: `&next=https://worker-b…` sends it Worker A → Worker B → target.
 - The caller's identifying headers (`cf-*`, `x-forwarded-*`, `x-real-ip`) and the secret are never sent on.
 
-## Deploy your own
+## Create your Worker
+
+**Step by step: [docs/SETUP.md](docs/SETUP.md)** — in the Cloudflare dashboard (paste
+[`src/worker.js`](src/worker.js), add the `RELAY_SECRETS` secret) or with Wrangler:
 
 ```bash
 git clone https://github.com/30200dotIR/cloudflare-relay.git
