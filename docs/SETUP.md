@@ -1,7 +1,8 @@
 # Create your Worker
 
-Two ways: in the Cloudflare dashboard (no tools needed), or from the command line with Wrangler. Either way the code is
-[`src/worker.js`](../src/worker.js).
+You create the Worker once; after that your apps talk to it with plain HTTP (GET, POST, …). The code is
+[`src/worker.js`](../src/worker.js). The dashboard is all you need; Wrangler (B) is only an optional way to upload the
+same code from a terminal.
 
 ## A. In the Cloudflare dashboard
 
@@ -27,7 +28,7 @@ Two ways: in the Cloudflare dashboard (no tools needed), or from the command lin
 
    You should see Cloudflare's IP, not yours.
 
-## B. From the command line (Wrangler)
+## B. Optional: upload from a terminal (Wrangler)
 
 ```bash
 git clone https://github.com/30200dotIR/cloudflare-relay.git

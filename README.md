@@ -28,24 +28,33 @@ your app ◄──────────── the target's status, headers an
 - Optional **double hop**: `&next=https://worker-b…` sends it Worker A → Worker B → target.
 - The caller's identifying headers (`cf-*`, `x-forwarded-*`, `x-real-ip`) and the secret are never sent on.
 
-## Create your Worker
+## Create your Worker (once, in the browser)
 
-**Step by step: [docs/SETUP.md](docs/SETUP.md)** — in the Cloudflare dashboard (paste
-[`src/worker.js`](src/worker.js), add the `RELAY_SECRETS` secret) or with Wrangler:
+1. https://dash.cloudflare.com → **Workers & Pages** → **Create** → **Create Worker** → name it `relay` → **Deploy**.
+2. **Edit code** → replace everything with [`src/worker.js`](src/worker.js) → **Deploy**.
+3. **Settings** → **Variables and Secrets** → **Add** a **Secret** named `RELAY_SECRETS` with your secrets,
+   comma-separated (e.g. `app1-7Hq2x9,app2-Lm4p8Z`) → **Deploy**.
+
+Your Worker is now at `https://relay.<your-subdomain>.workers.dev`. More detail and troubleshooting:
+[docs/SETUP.md](docs/SETUP.md).
+
+## Use it — plain HTTP
+
+Send your request to the Worker's `/relay` with the real address in `target` and your secret in the
+`X-Relay-Secret` header. Method, headers and body pass through as they are.
 
 ```bash
-git clone https://github.com/30200dotIR/cloudflare-relay.git
-cd cloudflare-relay
-npx wrangler login
-npx wrangler secret put RELAY_SECRETS     # one or more secrets, comma-separated
-npx wrangler deploy                       # prints https://relay.<you>.workers.dev
+# GET
+curl -H "X-Relay-Secret: app1-7Hq2x9" \
+  "https://relay.you.workers.dev/relay?target=https%3A%2F%2Fapi.ipify.org%3Fformat%3Djson"
+
+# POST with a JSON body
+curl -X POST -H "X-Relay-Secret: app1-7Hq2x9" -H "Content-Type: application/json" \
+  -d '{"hello":"world"}' \
+  "https://relay.you.workers.dev/relay?target=https%3A%2F%2Fhttpbin.org%2Fpost"
 ```
 
-Try it:
-
-```bash
-curl -H "X-Relay-Secret: <secret>" "https://relay.<you>.workers.dev/relay?target=https://api.ipify.org?format=json"
-```
+Any language that can make an HTTP request can use it; the clients below just save a few lines.
 
 ## Clients
 
