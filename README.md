@@ -30,6 +30,9 @@ your app ◄──────────── the target's status, headers an
 
 ## Create your Worker (once, in the browser)
 
+Already have one? See [Update a Worker you already have](docs/SETUP.md#update-a-worker-you-already-have) — set the
+secret **before** pasting the new code.
+
 1. https://dash.cloudflare.com → **Workers & Pages** → **Create** → **Create Worker** → name it `relay` → **Deploy**.
 2. **Edit code** → replace everything with [`src/worker.js`](src/worker.js) → **Deploy**.
 3. **Settings** → **Variables and Secrets** → **Add** a **Secret** named `RELAY_SECRETS` with your secrets,
@@ -58,17 +61,32 @@ Any language that can make an HTTP request can use it; the clients below just sa
 
 ## Clients
 
-| Language | File |
-|---|---|
-| JavaScript (Node 18+, browsers, React Native) | [`clients/javascript/cloudflare_relay.js`](clients/javascript/cloudflare_relay.js) |
-| PHP 8.0+ (cURL, retries, cookies, double hop) | [`clients/php/CloudflareRelay.php`](clients/php/CloudflareRelay.php) |
-| Anything else | plain HTTP: `GET/POST … /relay?target=<url>` with the `X-Relay-Secret` header |
+| Language | Client | Example |
+|---|---|---|
+| curl | — | [`examples/curl.sh`](examples/curl.sh) |
+| Node.js 18+ / browsers / React Native | [`clients/javascript/cloudflare_relay.js`](clients/javascript/cloudflare_relay.js) | [`examples/node.mjs`](examples/node.mjs) |
+| Python 3.8+ (standard library) | [`clients/python/cloudflare_relay.py`](clients/python/cloudflare_relay.py) | [`examples/python.py`](examples/python.py) |
+| PHP 8.0+ (cURL, retries, cookies, double hop) | [`clients/php/CloudflareRelay.php`](clients/php/CloudflareRelay.php) | [`examples/php.php`](examples/php.php) |
+| Dart / Flutter (`http`) | [`clients/dart/cloudflare_relay.dart`](clients/dart/cloudflare_relay.dart) | [`examples/dart.dart`](examples/dart.dart) |
+
+Run any example with `WORKER=https://relay.you.workers.dev SECRET=your-secret`.
 
 ```js
 const { CloudflareRelay } = require('./clients/javascript/cloudflare_relay.js');
 const relay = new CloudflareRelay({ worker: 'https://relay.you.workers.dev', secret: '…' });
 const res = await relay.get('https://api.ipify.org?format=json');   // a normal fetch Response
 console.log(res.status, await res.json());
+```
+
+```python
+from cloudflare_relay import CloudflareRelay
+relay = CloudflareRelay("https://relay.you.workers.dev", "…")
+r = relay.get("https://api.ipify.org?format=json")      # r.status, r.json()
+```
+
+```dart
+final relay = CloudflareRelay(worker: 'https://relay.you.workers.dev', secret: '…');
+final r = await relay.get('https://api.ipify.org?format=json');   // r.statusCode, r.body
 ```
 
 ```php
@@ -81,7 +99,8 @@ $r = $relay->get('https://api.ipify.org?format=json');   // ['status' => 200, 'b
 
 ```
 src/worker.js          the Worker
-clients/<language>/    clients
+clients/<language>/    clients (JavaScript, Python, PHP, Dart)
+examples/              one runnable example per language, plus curl
 docs/index.html        the live test page (GitHub Pages)
 ```
 

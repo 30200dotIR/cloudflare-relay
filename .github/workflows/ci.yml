@@ -16,4 +16,11 @@ jobs:
       - name: Worker and JavaScript client
         run: node --check src/worker.js && node --check clients/javascript/cloudflare_relay.js
       - name: PHP client
-        run: php -l clients/php/CloudflareRelay.php
+        run: php -l clients/php/CloudflareRelay.php && php -l examples/php.php
+      - name: Python client
+        run: python3 -m py_compile clients/python/cloudflare_relay.py examples/python.py
+      - name: Node example and curl script
+        run: node --check examples/node.mjs && bash -n examples/curl.sh
+      - uses: dart-lang/setup-dart@v1
+      - name: Dart client
+        run: cd clients/dart && dart pub get && dart analyze cloudflare_relay.dart

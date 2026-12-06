@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 — 2026-12-07
+- New clients: Python (standard library) and Dart/Flutter.
+- Runnable examples for curl, Node.js, Python, PHP and Dart (`examples/`).
+- Setup guide: how to update an existing Worker without downtime (secret first, then code).
+
 ## 1.0.0 — 2026-12-07
 - First public version of the Worker, with the secrets moved out of the code into `RELAY_SECRETS`.
 - The secret can be sent in the `X-Relay-Secret` header; it is compared in constant time.

@@ -27,11 +27,26 @@ The code is [`src/worker.js`](../src/worker.js).
 
    You should see Cloudflare's IP, not yours.
 
-## Moving from the older Worker
+## Update a Worker you already have
 
-The older Worker had its secrets written in the code. This one reads them from `RELAY_SECRETS`. Before you deploy it
-over the old one, set `RELAY_SECRETS` to the secrets your apps already use, so they keep working; otherwise every
-request gets `500 RELAY_SECRETS is not set`.
+Do it in this order, so your apps never see an error:
+
+1. **Set the secrets first.** Open https://dash.cloudflare.com → **Workers & Pages** → your Worker → **Settings** →
+   **Variables and Secrets** → **Add**:
+   - Type: **Secret**
+   - Name: `RELAY_SECRETS`
+   - Value: the secrets your apps already use, comma-separated (older Workers had them written in the code, e.g.
+     `appA123,appB456`), so they keep working
+   - Click **Deploy**.
+2. **Then replace the code.** Click **Edit code**, delete everything, paste the whole of
+   [`src/worker.js`](https://raw.githubusercontent.com/30200dotIR/cloudflare-relay/main/src/worker.js), and click
+   **Deploy**.
+3. **Check it** on the [test page](https://30200dotir.github.io/cloudflare-relay/) with your Worker address and one of
+   the secrets.
+4. **Later:** once your apps send the new secret, replace the old ones in `RELAY_SECRETS` with long random ones (old
+   secrets that were ever written in code should be retired).
+
+If step 2 happens before step 1, every request gets `500 RELAY_SECRETS is not set` until you add the secret.
 
 ## Troubleshooting
 
