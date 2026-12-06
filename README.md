@@ -27,6 +27,12 @@ your app ◄──────────── the target's status, headers an
   back with open CORS (browsers can read the body and the headers).
 - Optional **double hop**: `&next=https://worker-b…` sends it Worker A → Worker B → target.
 - The caller's identifying headers (`cf-*`, `x-forwarded-*`, `x-real-ip`) and the secret are never sent on.
+- **Limits per secret** (optional `RELAY_RULES`): which hosts a secret may reach, and how many requests a minute.
+- **Telegram webhooks**: `?forward=<backend>` passes a bot's updates on to a backend Telegram can't reach.
+- **Private addresses are refused** (`10.*`, `192.168.*`, `127.*`, `localhost`, …).
+- Works on a **custom domain** too (`relay.yourdomain.com`), for networks that block `workers.dev`.
+
+Setup for all of these: [docs/SETUP.md](docs/SETUP.md#optional-settings).
 
 ## Create your Worker (once, in the browser)
 

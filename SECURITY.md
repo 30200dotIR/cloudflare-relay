@@ -6,7 +6,8 @@
   logs and browser history.
 - **What is forwarded:** the method, the body and the caller's headers, except Cloudflare's own (`cf-*`), the
   `x-forwarded-*` / `x-real-ip` / `forwarded` headers and the secret.
-- **Targets:** only `http(s)://`; the second hop (`next`) only `https://`.
+- **Targets:** only `http(s)://`, never private or local addresses; the second hop (`next`) only public `https://`.
+- **Per-secret limits** (`RELAY_RULES`): allowed hosts and requests a minute, so a leaked secret can do less.
 - **Anyone with a secret** can send requests from your Worker. Give each app its own secret, so one can be removed
   without touching the others.
 

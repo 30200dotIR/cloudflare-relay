@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 — 2026-12-07
+- Optional `RELAY_RULES`: allowed hosts and requests a minute per secret (`403` / `429`).
+- Telegram webhook mode: `?forward=<backend>`.
+- Private and local targets are refused.
+- Docs: optional settings, custom domain, hard rate limit with a WAF rule.
+
 ## 1.1.0 — 2026-12-07
 - New clients: Python (standard library) and Dart/Flutter.
 - Runnable examples for curl, Node.js, Python, PHP and Dart (`examples/`).
