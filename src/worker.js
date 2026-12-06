@@ -196,12 +196,17 @@ export default {
     }
     const retryOn = String(env.RELAY_RETRY_ON || '403,429,451,503').split(',').map(Number);
 
+    // Keep the first answer unless an exit does better. An exit's answer counts only if it really came from a relay
+    // Worker (it carries X-Relay-Exit) — so a missing or broken exit never replaces the target's own answer.
     let upstream = null, used = 'self', lastError = null;
-    for (const t of tries) {
+    for (const [i, t] of tries.entries()) {
       try {
-        upstream = await send(t.url, t.viaExit);
+        const res = await send(t.url, t.viaExit);
+        if (i > 0 && !res.headers.get('X-Relay-Exit')) continue; // not a relay Worker: ignore it
+        if (upstream) await upstream.body?.cancel(); // drop the answer we're replacing
+        upstream = res;
         used = t.exit;
-        if (!retryOn.includes(upstream.status)) break;
+        if (!retryOn.includes(res.status)) break;
       } catch (err) {
         lastError = err;
       }

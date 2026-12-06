@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.1 — 2026-12-07
+- Rotating exits: an exit's answer counts only if it came from a relay Worker, so a missing or misconfigured exit never replaces the target's own answer.
+
 ## 1.3.0 — 2026-12-07
 - **Named endpoints** (`RELAY_RULES` → `endpoints`): call `/<name>/<path>`; the real base address stays in Cloudflare.
 - **Rotating exits** (`RELAY_EXITS`, `RELAY_RETRY_ON`): a refused request is tried through your other Workers; `X-Relay-Exit` says which.
