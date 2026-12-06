@@ -163,20 +163,108 @@ print('${r.statusCode} ${r.body}');
 ```
 </details>
 
-## ⚙️ Optional settings
+## 🎛️ Features & options
 
-| Setting | Type | What it does |
+<table>
+<tr><th>Feature</th><th>What it does</th><th>Example</th></tr>
+<tr><td>🔁 <b>Relay</b></td><td>Any method, headers and body, to any public address.</td><td>
+
+```
+/relay?target=https%3A%2F%2Fapi.ipify.org
+```
+</td></tr>
+<tr><td>🏷️ <b>Named endpoints</b></td><td>Call <code>/tg/sendMessage</code>; the real base address (with its token) stays in Cloudflare.</td><td>
+
+```
+/tg/getMe
+/tg/sendMessage?chat_id=1&text=hi
+```
+</td></tr>
+<tr><td>🚪 <b>Rotating exits</b></td><td>If a target refuses this Worker (403, 429, 451, 503 or no answer), the same request goes through your other Workers in turn.</td><td>
+
+```
+RELAY_EXITS = https://relay-b.you.workers.dev
+→ answer header  X-Relay-Exit: relay-b…
+```
+</td></tr>
+<tr><td>⚡ <b>Cache</b></td><td>Keeps a GET answer at the edge for N seconds (custom domain only).</td><td>
+
+```
+/relay?cache=60&target=…
+→ X-Relay-Cache: HIT
+```
+</td></tr>
+<tr><td>🔀 <b>Double hop</b></td><td>Worker A → Worker B → target.</td><td>
+
+```
+/relay?target=…&next=https://relay-b.you.workers.dev
+```
+</td></tr>
+<tr><td>🤖 <b>Telegram webhook</b></td><td>Passes a bot's updates on to a backend Telegram can't reach.</td><td>
+
+```
+/relay?secret=…&forward=https%3A%2F%2Fmy.backend%2Fhook
+```
+</td></tr>
+<tr><td>🔐 <b>Per-secret rules</b></td><td>Allowed hosts and requests a minute, per app.</td><td>
+
+```json
+{"app1": {"hosts": ["api.telegram.org"],
+          "perMinute": 60}}
+```
+</td></tr>
+</table>
+
+### 🔗 Request parameters
+
+| Parameter | Where | Example | Meaning |
+|---|---|---|---|
+| `X-Relay-Secret` | header | `app1-7Hq2x9` | one of your secrets (`?secret=` also works) |
+| `target` | query | `https%3A%2F%2Fapi.ipify.org` | the address to call, URL-encoded |
+| `/<name>/<path>` | path | `/tg/getMe` | a named endpoint instead of `target` |
+| `cache` | query | `60` | seconds to keep a GET answer (1–86400) |
+| `next` | query | `https://relay-b.you.workers.dev` | a second Worker (double hop) |
+| `forward` | query | `https%3A%2F%2Fmy.backend%2Fhook` | Telegram webhook mode |
+
+### 🏷️ Answer headers
+
+| Header | Example | Meaning |
 |---|---|---|
-| `RELAY_SECRETS` | Secret · **required** | allowed secrets, comma-separated |
-| `RELAY_RULES` | Secret · optional | per secret: allowed `hosts` and `perMinute` limit |
-| Custom domain | Domains & Routes | `relay.yourdomain.com` for networks that block `workers.dev`; enables a WAF rate-limit rule |
+| `X-Relay-Exit` | `self` / `relay-b.you.workers.dev` | which Worker reached the target |
+| `X-Relay-Cache` | `HIT` / `MISS` | only when `cache` was asked |
+| CORS headers | `Access-Control-Allow-Origin: *` | browsers can read the body and all headers |
+
+### ⚙️ Settings — Worker → Settings → Variables and Secrets
+
+| Name | Type | Example | Meaning |
+|---|---|---|---|
+| `RELAY_SECRETS` | Secret · **required** | `app1-7Hq2x9,app2-Lm4p8Z` | allowed secrets, comma-separated |
+| `RELAY_RULES` | Secret · optional | see below | per secret: `hosts`, `perMinute`, `endpoints` |
+| `RELAY_EXITS` | Variable · optional | `https://relay-b.you.workers.dev` | other Workers to try, in order |
+| `RELAY_RETRY_ON` | Variable · optional | `403,429,451,503` | statuses that send the request to the next exit |
 
 ```json
 {
-  "app1-7Hq2x9": { "hosts": ["api.telegram.org"], "perMinute": 60 },
-  "app2-Lm4p8Z": { "hosts": ["*.example.com", "example.com"] }
+  "app1-7Hq2x9": {
+    "hosts": ["api.telegram.org", "*.example.com"],
+    "perMinute": 60,
+    "endpoints": { "tg": "https://api.telegram.org/bot123456:ABC-your-bot-token" }
+  },
+  "app2-Lm4p8Z": { "hosts": ["example.com"] }
 }
 ```
+
+### 🚦 Status codes from the Worker
+
+| Code | When |
+|---|---|
+| `401` | no secret, or not in `RELAY_SECRETS` |
+| `400` | missing or bad `target`, or a private / local address |
+| `403` | the host isn't in this secret's `hosts` |
+| `404` | no endpoint with that name for this secret |
+| `429` | over this secret's `perMinute` |
+| `502` | the target (and every exit) couldn't be reached |
+| anything else | the target's own answer, unchanged |
 
 ## 🛡️ Security at a glance
 

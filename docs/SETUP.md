@@ -48,6 +48,36 @@ Add a **Secret** named `RELAY_RULES` with JSON, one entry per secret:
   *Custom domain* below.
 - A secret that isn't listed has no limits. Refused requests don't count toward the limit.
 
+### Named endpoints (`RELAY_RULES` → `endpoints`)
+
+Give a base address a short name, so apps call `/<name>/<path>` and never hold the real address or its token:
+
+```json
+{ "app1-7Hq2x9": { "endpoints": { "tg": "https://api.telegram.org/bot123456:ABC-your-bot-token" } } }
+```
+
+```bash
+curl -H "X-Relay-Secret: app1-7Hq2x9" "https://relay.you.workers.dev/tg/getMe"
+curl -H "X-Relay-Secret: app1-7Hq2x9" "https://relay.you.workers.dev/tg/sendMessage?chat_id=123&text=hi"
+```
+
+The rest of the path and the query are added to the base address (`secret`, `cache` and `next` are removed first).
+
+### Rotating exits (`RELAY_EXITS`)
+
+Deploy the same Worker under two or three names (or Cloudflare accounts), each with the same `RELAY_SECRETS`. On the
+first one, add a **Variable** `RELAY_EXITS` = `https://relay-b.you.workers.dev,https://relay-c.you.workers.dev`.
+
+When a target refuses the first Worker — no answer, or a status in `RELAY_RETRY_ON` (default `403,429,451,503`) — the
+same request (method, headers, body) is tried through each exit in turn. The answer's `X-Relay-Exit` header says which
+one got through. Exits never pass a request on again, so there are no loops.
+
+### Cache (`cache=<seconds>`)
+
+Add `&cache=60` to a GET: a 2xx answer is kept at Cloudflare's edge for 60 seconds (1–86400), separately per secret.
+The answer says `X-Relay-Cache: MISS` the first time and `HIT` after. Cloudflare only caches on a **custom domain**
+(below); on `*.workers.dev` every request is a `MISS`.
+
 ### Telegram webhooks (`forward`)
 
 To receive a bot's updates on a backend Telegram can't reach directly, point the webhook at the Worker:

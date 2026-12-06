@@ -28,6 +28,12 @@
   pre { margin:12px 0 0; white-space:pre-wrap; word-break:break-word; font:12.5px/1.5 ui-monospace, Menlo, monospace; max-height:420px; overflow:auto; }
   details { margin-top:10px; font-size:13px; color:var(--soft); } summary { cursor:pointer; }
   .steps { color:var(--bad); font-size:13px; margin-top:8px; min-height:18px; }
+  .seg { display:flex; gap:4px; padding:4px; background:var(--bg); border-radius:12px; margin-bottom:12px; }
+  .seg-b { flex:1; height:34px; border-radius:9px; background:transparent; color:var(--soft); font:600 14px/1 inherit; }
+  .seg-b.on { background:var(--card); color:var(--text); box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  .tags { display:flex; gap:6px; flex-wrap:wrap; }
+  .tag { padding:2px 8px; border-radius:6px; background:var(--bg); font-size:12px; color:var(--soft); }
+  code { font:12px ui-monospace, Menlo, monospace; }
   .wait { display:flex; align-items:center; gap:14px; }
   .spin { width:22px; height:22px; border-radius:50%; border:2.5px solid var(--line); border-top-color:var(--accent); animation:spin .9s linear infinite; flex:none; }
   @keyframes spin { to { transform:rotate(360deg); } }
@@ -47,14 +53,26 @@
       <div><label for="secret">Secret</label><input id="secret" type="password" autocomplete="off" placeholder="one of RELAY_SECRETS"></div>
     </div>
     <div class="hint" style="margin:-4px 0 12px">Both stay in this browser only (localStorage).</div>
-    <div class="row">
+    <div class="seg" role="tablist">
+      <button type="button" class="seg-b on" data-mode="url">Address</button>
+      <button type="button" class="seg-b" data-mode="endpoint">Named endpoint</button>
+    </div>
+    <div class="field" id="endpoint-box" hidden>
+      <label for="endpoint">Endpoint path</label>
+      <input id="endpoint" placeholder="tg/getMe   (name from RELAY_RULES, then the path)">
+      <div class="hint">Calls <code>&lt;worker&gt;/&lt;name&gt;/&lt;path&gt;</code>; the real base address stays in Cloudflare.</div>
+    </div>
+    <div class="row" id="url-row">
       <div><label for="method">Method</label>
         <select id="method"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option></select></div>
       <div><label for="url">URL</label><input id="url" value="http://ip-api.com/json/?fields=status,message,continent,continentCode,country,countryCode,region,regionName,city,district,zip,lat,lon,timezone,offset,currency,isp,org,as,asname,reverse,mobile,proxy,hosting,query"></div>
     </div>
     <div class="field"><label for="headers">Headers (JSON, optional)</label><textarea id="headers" placeholder='{"Accept": "application/json"}'></textarea></div>
     <div class="field"><label for="body">Body (optional)</label><textarea id="body"></textarea></div>
-    <div class="field"><label for="next">Second Worker (optional, for a double hop)</label><input id="next" placeholder="https://relay-b.you.workers.dev"></div>
+    <div class="two">
+      <div><label for="next">Second Worker (optional, double hop)</label><input id="next" placeholder="https://relay-b.you.workers.dev"></div>
+      <div><label for="cache">Cache seconds (optional, GET)</label><input id="cache" inputmode="numeric" placeholder="e.g. 60 — custom domain only"></div>
+    </div>
     <button id="send">Send</button>
     <div class="steps" id="steps"></div>
   </div>
@@ -66,30 +84,49 @@
   </div>
 
   <div class="card" id="result" hidden>
-    <div class="status"><span class="pill" id="code"></span><span id="meta"></span></div>
+    <div class="status"><span class="pill" id="code"></span><span id="meta"></span><span class="tags" id="tags"></span></div>
     <pre id="out"></pre>
     <details><summary>Response headers</summary><pre id="hdrs"></pre></details>
   </div>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
-for (const k of ['worker', 'secret', 'next']) $(k).value = localStorage.getItem('cfRelay.' + k) || $(k).value;
+for (const k of ['worker', 'secret', 'next', 'endpoint', 'cache']) $(k).value = localStorage.getItem('cfRelay.' + k) || $(k).value;
+let mode = localStorage.getItem('cfRelay.mode') || 'url';
+function setMode(m) {
+  mode = m; localStorage.setItem('cfRelay.mode', m);
+  document.querySelectorAll('.seg-b').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+  $('endpoint-box').hidden = m !== 'endpoint';
+  $('url').closest('div').hidden = m === 'endpoint';
+}
+document.querySelectorAll('.seg-b').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
+setMode(mode);
 
 $('send').onclick = async () => {
   const worker = $('worker').value.trim().replace(/\/$/, ''), secret = $('secret').value.trim();
   if (!worker || !secret) { $('steps').textContent = 'Enter your Worker address and secret first.'; return; }
-  for (const k of ['worker', 'secret', 'next']) localStorage.setItem('cfRelay.' + k, $(k).value.trim());
+  for (const k of ['worker', 'secret', 'next', 'endpoint', 'cache']) localStorage.setItem('cfRelay.' + k, $(k).value.trim());
   let headers = {};
   if ($('headers').value.trim()) { try { headers = JSON.parse($('headers').value); } catch { $('steps').textContent = 'Headers must be JSON.'; return; } }
   // The secret goes in the X-Relay-Secret header and, for Workers still on the older code (which only read the
   // address), also as ?secret=.
-  const q = new URLSearchParams({ target: $('url').value.trim(), secret });
-  if ($('next').value.trim()) q.set('next', $('next').value.trim());
+  const q = new URLSearchParams({ secret });
+  let path = '/relay';
+  if (mode === 'endpoint') {
+    const ep = $('endpoint').value.trim().replace(/^\/+/, '');
+    if (!ep) { $('steps').textContent = 'Enter the endpoint path, e.g. tg/getMe.'; return; }
+    const [p, qs] = ep.split('?');
+    path = '/' + p; for (const [k, v] of new URLSearchParams(qs || '')) q.set(k, v);
+  } else {
+    q.set('target', $('url').value.trim());
+    if ($('next').value.trim()) q.set('next', $('next').value.trim());
+  }
+  if ($('cache').value.trim()) q.set('cache', $('cache').value.trim());
   const method = $('method').value, started = performance.now();
   $('send').disabled = true; $('result').hidden = true; $('steps').textContent = ''; $('waiting').hidden = false;
   const tick = setInterval(() => { $('clock').textContent = ((performance.now() - started) / 1000).toFixed(1) + 's'; }, 100);
   try {
-    const res = await fetch(`${worker}/relay?${q}`, { method, headers: { ...headers, 'X-Relay-Secret': secret },
+    const res = await fetch(`${worker}${path}?${q}`, { method, headers: { ...headers, 'X-Relay-Secret': secret },
       body: ['GET', 'HEAD'].includes(method) ? undefined : $('body').value });
     const text = await res.text();
     let pretty = text; try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch {}
@@ -97,6 +134,10 @@ $('send').onclick = async () => {
     $('meta').textContent = `${res.headers.get('content-type') || ''} · ${Math.round(performance.now() - started)} ms`;
     $('out').textContent = pretty || '(empty body)';
     $('hdrs').textContent = [...res.headers].map(([k, v]) => `${k}: ${v}`).join('\n');
+    const tags = [];
+    if (res.headers.get('x-relay-exit')) tags.push('exit: ' + res.headers.get('x-relay-exit'));
+    if (res.headers.get('x-relay-cache')) tags.push('cache: ' + res.headers.get('x-relay-cache'));
+    $('tags').replaceChildren(...tags.map((t) => Object.assign(document.createElement('span'), { className: 'tag', textContent: t })));
     $('result').hidden = false;
   } catch (e) { $('steps').textContent = 'Could not reach the Worker: ' + e.message; }
   clearInterval(tick); $('waiting').hidden = true; $('send').disabled = false;

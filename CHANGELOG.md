@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 — 2026-12-07
+- **Named endpoints** (`RELAY_RULES` → `endpoints`): call `/<name>/<path>`; the real base address stays in Cloudflare.
+- **Rotating exits** (`RELAY_EXITS`, `RELAY_RETRY_ON`): a refused request is tried through your other Workers; `X-Relay-Exit` says which.
+- **Cache** (`cache=<seconds>`, GET, custom domain): `X-Relay-Cache: HIT/MISS`.
+- Test page: named endpoints, cache, and the exit / cache shown with each answer.
+
 ## 1.2.0 — 2026-12-07
 - Optional `RELAY_RULES`: allowed hosts and requests a minute per secret (`403` / `429`).
 - Telegram webhook mode: `?forward=<backend>`.
