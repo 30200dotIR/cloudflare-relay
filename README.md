@@ -35,17 +35,10 @@
 ## 🔄 How it works
 
 ```mermaid
-sequenceDiagram
-    autonumber
-    participant App as 📱 Your app
-    participant W as ☁️ Your Worker
-    participant T as 🌍 Target
-
-    App->>W: GET /relay?target=<url><br/>X-Relay-Secret: ••••
-    Note over W: check secret · allowed hosts ·<br/>rate limit · no private address
-    W->>T: same method, headers, body<br/>(your IP headers removed)
-    T-->>W: status · headers · body
-    W-->>App: unchanged, plus open CORS
+flowchart LR
+    A([📱 Your app]) -->|request + secret| W[☁️ Your Worker]
+    W --> T([🌍 Target])
+    T -.->|answer| W -.->|answer| A
 ```
 
 <details>
@@ -53,11 +46,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    App([📱 App]) -->|"?target=…&next=B"| A[☁️ Worker A]
-    A -->|"?target=…"| B[☁️ Worker B]
-    B --> T([🌍 Target])
-    style A fill:#fff7ed,stroke:#f38020
-    style B fill:#fff7ed,stroke:#f38020
+    App([📱 App]) --> A[☁️ Worker A] --> B[☁️ Worker B] --> T([🌍 Target])
 ```
 </details>
 
@@ -66,10 +55,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    TG([🤖 Telegram]) -->|"POST /relay?secret=…&forward=backend"| W[☁️ Worker]
-    W -->|POST JSON| B([🖥️ Your backend])
-    B -->|answer| W -->|answer| TG
-    style W fill:#fff7ed,stroke:#f38020
+    TG([🤖 Telegram]) --> W[☁️ Worker] --> B([🖥️ Your backend])
 ```
 </details>
 
@@ -196,20 +182,9 @@ print('${r.statusCode} ${r.body}');
 
 ```mermaid
 flowchart LR
-    R([Request]) --> S{Secret valid?}
-    S -- no --> E401[401]
-    S -- yes --> P{Private address?}
-    P -- yes --> E400[400]
-    P -- no --> H{Host allowed?}
-    H -- no --> E403[403]
-    H -- yes --> L{Under the limit?}
-    L -- no --> E429[429]
-    L -- yes --> OK([Relayed ✓])
-    style E401 fill:#fee2e2,stroke:#ef4444,color:#991b1b
-    style E400 fill:#fee2e2,stroke:#ef4444,color:#991b1b
-    style E403 fill:#fee2e2,stroke:#ef4444,color:#991b1b
-    style E429 fill:#fef3c7,stroke:#f59e0b,color:#92400e
-    style OK fill:#dcfce7,stroke:#22c55e,color:#14532d
+    R([Request]) --> C{Secret · host · limit · public address?}
+    C -->|all good| OK([✅ Relayed])
+    C -->|no| X([⛔ 401 / 403 / 429 / 400])
 ```
 
 Secrets live in Cloudflare, never in code; they are compared in constant time; your IP headers and the secret are
