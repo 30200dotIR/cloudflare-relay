@@ -4,7 +4,8 @@
  *   https://<your-worker>.workers.dev/relay?target=<url>[&next=<second worker>]
  *   with the secret in the `X-Relay-Secret` header (or `?secret=`, older clients)
  *
- * - The allowed secrets live in the `RELAY_SECRETS` Worker secret (comma-separated), never in the code.
+ * - The allowed secrets live in the `RELAY_SECRETS` Worker secret (comma-separated; dashboard → Settings → Variables and
+ *   Secrets), never in the code.
  * - Optional second hop (`next`): Worker A → Worker B → target.
  * - Returns the upstream status, headers and body unchanged, plus open CORS so browsers can read them.
  * - Strips the caller's identifying headers (cf-*, x-forwarded-*, x-real-ip) and the secret before forwarding.
@@ -42,7 +43,7 @@ export default {
     const next = url.searchParams.get('next');
 
     const allowed = String(env.RELAY_SECRETS || '').split(',').map((s) => s.trim()).filter(Boolean);
-    if (!allowed.length) return reply(500, 'RELAY_SECRETS is not set (wrangler secret put RELAY_SECRETS)');
+    if (!allowed.length) return reply(500, 'RELAY_SECRETS is not set (Worker → Settings → Variables and Secrets)');
     if (!secret || !allowed.some((s) => same(s, secret))) return reply(401, 'Unauthorized');
     if (!target) return reply(400, 'Missing target');
     if (!/^https?:\/\//i.test(target)) return reply(400, 'target must start with http:// or https://');

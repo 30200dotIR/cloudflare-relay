@@ -7,4 +7,4 @@
 - Targets must be `http(s)://`, the second hop `https://`.
 - Clients: JavaScript (new) and PHP (`CloudflareRelay`, formerly `CloudflareBridgeCurl`; now uses the header, adds
   `put`/`patch`/`delete`).
-- Live test page on GitHub Pages; `wrangler.toml` for one-command deploys; CI syntax checks.
+- Live test page on GitHub Pages; step-by-step dashboard setup; CI syntax checks.

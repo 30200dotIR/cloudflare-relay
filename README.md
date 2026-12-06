@@ -81,7 +81,6 @@ $r = $relay->get('https://api.ipify.org?format=json');   // ['status' => 200, 'b
 
 ```
 src/worker.js          the Worker
-wrangler.toml          deploy settings (the secrets are not in it)
 clients/<language>/    clients
 docs/index.html        the live test page (GitHub Pages)
 ```

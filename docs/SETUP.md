@@ -1,10 +1,9 @@
 # Create your Worker
 
-You create the Worker once; after that your apps talk to it with plain HTTP (GET, POST, …). The code is
-[`src/worker.js`](../src/worker.js). The dashboard is all you need; Wrangler (B) is only an optional way to upload the
-same code from a terminal.
+You create the Worker once in the Cloudflare dashboard; after that your apps talk to it with plain HTTP (GET, POST, …).
+The code is [`src/worker.js`](../src/worker.js).
 
-## A. In the Cloudflare dashboard
+## Steps
 
 1. Sign in at https://dash.cloudflare.com (a free account is enough).
 2. Open **Workers & Pages** → **Create** → **Create Worker**.
@@ -28,23 +27,6 @@ same code from a terminal.
 
    You should see Cloudflare's IP, not yours.
 
-## B. Optional: upload from a terminal (Wrangler)
-
-```bash
-git clone https://github.com/30200dotIR/cloudflare-relay.git
-cd cloudflare-relay
-npx wrangler login                        # opens the browser once
-npx wrangler secret put RELAY_SECRETS     # type your secrets, comma-separated
-npx wrangler deploy                       # prints https://relay.<your-subdomain>.workers.dev
-```
-
-Run it on your computer first, if you like:
-
-```bash
-echo "RELAY_SECRETS=local-test" > .dev.vars   # local only, never committed
-npx wrangler dev                              # http://localhost:8787/relay?target=…
-```
-
 ## Moving from the older Worker
 
 The older Worker had its secrets written in the code. This one reads them from `RELAY_SECRETS`. Before you deploy it
@@ -56,6 +38,6 @@ request gets `500 RELAY_SECRETS is not set`.
 | Answer | Why |
 |---|---|
 | `401 Unauthorized` | The secret is missing or not in `RELAY_SECRETS`. Older Workers read only `?secret=`; the test page sends both. |
-| `500 RELAY_SECRETS is not set` | Step 5 (or `wrangler secret put`) hasn't been done. |
+| `500 RELAY_SECRETS is not set` | Step 5 hasn't been done. |
 | `400 Missing target` | Add `?target=<url>`, URL-encoded. |
 | `502 Fetch error` | The target couldn't be reached from Cloudflare (wrong address, or it blocks Cloudflare). |
